@@ -5,5 +5,8 @@
     <string name="button_run">Run</string>
     <string name="button_stop">Stop</string>
     <string name="button_clear">Clear</string>
-    <string name="text_label">Dots on the board: </string>
+    <string name="text_label">"Dots on the board: "</string>
+    <string name="count_cells" translatable="false">%1$d</string>
+    <string name="count_births" translatable="false">" + %1$d"</string>
+    <string name="count_deaths" translatable="false">" − %1$d"</string>
 </resources>

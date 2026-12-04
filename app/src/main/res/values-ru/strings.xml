@@ -5,5 +5,5 @@
     <string name="button_run">Пуск</string>
     <string name="button_stop">Стоп</string>
     <string name="button_clear">Очистить</string>
-    <string name="text_label">Точек на доске: </string>
+    <string name="text_label">"Точек на доске: "</string>
 </resources>

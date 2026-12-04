@@ -22,9 +22,17 @@ final class DrawThread extends Thread {
         void onFrame(int cells, int births, int deaths);
     }
 
+    /** Grid lines are hidden below this cell size, where they would swamp the cells. */
+    private static final float MIN_GRID_CELL_DP = 6f;
+    /** Below this cell size, squares are drawn instead of circles. */
+    private static final float MIN_CIRCLE_CELL_DP = 4f;
+
     private final SurfaceHolder holder;
     private final LifeBoard board;
+    private final LifeSurfaceView view;
     private final Listener listener;
+    private final float minGridCell;
+    private final float minCircleCell;
 
     private final Paint gridPaint = new Paint();
     private final Paint livePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -37,12 +45,16 @@ final class DrawThread extends Thread {
     private int pendingSteps;
     private boolean quit;
 
-    DrawThread(SurfaceHolder holder, LifeBoard board, Listener listener, boolean running) {
+    DrawThread(SurfaceHolder holder, LifeBoard board, LifeSurfaceView view, Listener listener, boolean running) {
         super("LifeDrawThread");
         this.holder = holder;
         this.board = board;
+        this.view = view;
         this.listener = listener;
         this.running = running;
+        float density = view.getDensity();
+        minGridCell = MIN_GRID_CELL_DP * density;
+        minCircleCell = MIN_CIRCLE_CELL_DP * density;
         gridPaint.setColor(Color.GRAY);
         livePaint.setColor(Color.YELLOW);
         deathPaint.setColor(Color.BLUE);
@@ -96,14 +108,14 @@ final class DrawThread extends Thread {
                     continue;
                 }
                 try {
-                    int cellSize = LifeSurfaceView.cellSize(isRunning);
+                    Viewport viewport = view.getViewport();
                     if (advance) {
                         LifeBoard.Generation g = board.step();
-                        drawFrame(canvas, cellSize, g.before, g.deaths, g.births);
+                        drawFrame(canvas, viewport, g.before, g.deaths, g.births);
                         listener.onFrame(g.before.length, g.births.length, g.deaths.length);
                     } else {
                         long[] cells = board.snapshot();
-                        drawFrame(canvas, cellSize, cells, null, null);
+                        drawFrame(canvas, viewport, cells, null, null);
                         listener.onFrame(cells.length, 0, 0);
                     }
                 } finally {
@@ -115,24 +127,48 @@ final class DrawThread extends Thread {
         }
     }
 
-    private void drawFrame(Canvas canvas, int cellSize, long[] live, long[] deaths, long[] births) {
+    private void drawFrame(Canvas canvas, Viewport v, long[] live, long[] deaths, long[] births) {
         int width = canvas.getWidth();
         int height = canvas.getHeight();
+        float size = v.cellSize;
         canvas.drawColor(Color.BLACK);
-        for (int y = 0; y < height; y += cellSize) canvas.drawLine(0, y, width, y, gridPaint);
-        for (int x = 0; x < width; x += cellSize) canvas.drawLine(x, 0, x, height, gridPaint);
 
-        drawCells(canvas, cellSize, live, livePaint);
-        if (deaths != null) drawCells(canvas, cellSize, deaths, deathPaint);
-        if (births != null) drawCells(canvas, cellSize, births, birthPaint);
+        if (size >= minGridCell) {
+            float startX = mod(v.originX, size);
+            float startY = mod(v.originY, size);
+            for (float y = startY; y < height; y += size) canvas.drawLine(0, y, width, y, gridPaint);
+            for (float x = startX; x < width; x += size) canvas.drawLine(x, 0, x, height, gridPaint);
+        }
+
+        // Visible cell range, so off-screen cells cost nothing to draw.
+        int minX = v.cellX(0), maxX = v.cellX(width);
+        int minY = v.cellY(0), maxY = v.cellY(height);
+        boolean circles = size >= minCircleCell;
+        drawCells(canvas, v, live, livePaint, circles, minX, maxX, minY, maxY);
+        if (deaths != null) drawCells(canvas, v, deaths, deathPaint, circles, minX, maxX, minY, maxY);
+        if (births != null) drawCells(canvas, v, births, birthPaint, circles, minX, maxX, minY, maxY);
     }
 
-    private static void drawCells(Canvas canvas, int cellSize, long[] cells, Paint paint) {
-        float half = cellSize / 2f;
-        float radius = half - 1;
+    private static void drawCells(Canvas canvas, Viewport v, long[] cells, Paint paint, boolean circles,
+                                  int minX, int maxX, int minY, int maxY) {
+        float size = v.cellSize;
+        float half = size / 2f;
+        float radius = half * 0.9f;
         for (long cell : cells) {
-            canvas.drawCircle(LifeBoard.keyX(cell) * cellSize + half,
-                    LifeBoard.keyY(cell) * cellSize + half, radius, paint);
+            int x = LifeBoard.keyX(cell), y = LifeBoard.keyY(cell);
+            if (x < minX || x > maxX || y < minY || y > maxY) continue;
+            float left = v.originX + x * size;
+            float top = v.originY + y * size;
+            if (circles) {
+                canvas.drawCircle(left + half, top + half, radius, paint);
+            } else {
+                canvas.drawRect(left, top, left + size, top + size, paint);
+            }
         }
+    }
+
+    private static float mod(float value, float divisor) {
+        float r = value % divisor;
+        return r < 0 ? r + divisor : r;
     }
 }

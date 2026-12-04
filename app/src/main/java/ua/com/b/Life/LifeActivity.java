@@ -12,6 +12,10 @@ public class LifeActivity extends Activity implements DrawThread.Listener {
     /** Static so the board survives screen rotation. */
     private static final LifeBoard board = new LifeBoard();
 
+    private static final String STATE_CELL_SIZE = "cellSize";
+    private static final String STATE_ORIGIN_X = "originX";
+    private static final String STATE_ORIGIN_Y = "originY";
+
     private LifeSurfaceView lifeView;
     private ToggleButton runButton;
     private View stepButton;
@@ -33,8 +37,23 @@ public class LifeActivity extends Activity implements DrawThread.Listener {
         textBlueCounter = findViewById(R.id.textBlueCounter);
 
         lifeView = new LifeSurfaceView(this, board, this);
+        if (savedInstanceState != null && savedInstanceState.containsKey(STATE_CELL_SIZE)) {
+            lifeView.setViewport(new Viewport(
+                    savedInstanceState.getFloat(STATE_CELL_SIZE),
+                    savedInstanceState.getFloat(STATE_ORIGIN_X),
+                    savedInstanceState.getFloat(STATE_ORIGIN_Y)));
+        }
         LinearLayout top = findViewById(R.id.top);
         top.addView(lifeView);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        Viewport v = lifeView.getViewport();
+        outState.putFloat(STATE_CELL_SIZE, v.cellSize);
+        outState.putFloat(STATE_ORIGIN_X, v.originX);
+        outState.putFloat(STATE_ORIGIN_Y, v.originY);
     }
 
     @Override
@@ -66,9 +85,9 @@ public class LifeActivity extends Activity implements DrawThread.Listener {
     @Override
     public void onFrame(int cells, int births, int deaths) {
         runOnUiThread(() -> {
-            textCounter.setText(String.valueOf(cells));
-            textRedCounter.setText(" + " + births);
-            textBlueCounter.setText(" - " + deaths);
+            textCounter.setText(getString(R.string.count_cells, cells));
+            textRedCounter.setText(getString(R.string.count_births, births));
+            textBlueCounter.setText(getString(R.string.count_deaths, deaths));
         });
     }
 }

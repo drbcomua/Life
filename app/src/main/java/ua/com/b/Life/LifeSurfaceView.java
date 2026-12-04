@@ -2,24 +2,31 @@ package ua.com.b.Life;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.view.GestureDetector;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
 /**
- * Shows the board and lets the user toggle cells by tapping while the
- * simulation is stopped. Owns the {@link DrawThread} for the lifetime of
- * the surface.
+ * Shows the board. Tap toggles a cell (while stopped), drag pans and pinch
+ * zooms (at any time). Owns the {@link DrawThread} for the lifetime of the
+ * surface.
  */
 @SuppressLint("ViewConstructor")
 public class LifeSurfaceView extends SurfaceView implements SurfaceHolder.Callback {
 
-    private static final int CELL_SIZE = 32;
-    /** The board zooms out while running to show more of it. */
-    private static final int CELL_SIZE_RUNNING = 16;
+    static final float DEFAULT_CELL_DP = 20f;
+    private static final float MIN_CELL_DP = 2f;
+    private static final float MAX_CELL_DP = 96f;
 
     private final LifeBoard board;
     private final DrawThread.Listener listener;
+    private final float density;
+    private final GestureDetector gestureDetector;
+    private final ScaleGestureDetector scaleDetector;
+
+    private volatile Viewport viewport;
     private DrawThread drawThread; // UI thread only
     private boolean running;       // UI thread only
 
@@ -27,34 +34,72 @@ public class LifeSurfaceView extends SurfaceView implements SurfaceHolder.Callba
         super(context);
         this.board = board;
         this.listener = listener;
+        density = context.getResources().getDisplayMetrics().density;
+        viewport = new Viewport(DEFAULT_CELL_DP * density, 0, 0);
+        gestureDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDown(MotionEvent e) {
+                return true;
+            }
+
+            @Override
+            public boolean onSingleTapUp(MotionEvent e) {
+                if (!running && !scaleDetector.isInProgress()) {
+                    Viewport v = viewport;
+                    board.toggle(v.cellX(e.getX()), v.cellY(e.getY()));
+                    redraw();
+                }
+                performClick();
+                return true;
+            }
+
+            @Override
+            public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
+                setViewport(viewport.panBy(-dx, -dy));
+                return true;
+            }
+        });
+        scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScale(ScaleGestureDetector detector) {
+                Viewport v = viewport;
+                float size = clamp(v.cellSize * detector.getScaleFactor(),
+                        MIN_CELL_DP * density, MAX_CELL_DP * density);
+                setViewport(v.zoomTo(size, detector.getFocusX(), detector.getFocusY()));
+                return true;
+            }
+        });
         getHolder().addCallback(this);
     }
 
-    static int cellSize(boolean running) {
-        return running ? CELL_SIZE_RUNNING : CELL_SIZE;
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
     }
 
+    @SuppressLint("ClickableViewAccessibility") // performClick() is called from onSingleTapUp
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                if (!running) {
-                    int size = cellSize(false);
-                    board.toggle((int) Math.floor(event.getX() / size), (int) Math.floor(event.getY() / size));
-                    redraw();
-                }
-                return true;
-            case MotionEvent.ACTION_UP:
-                performClick();
-                return true;
-            default:
-                return true;
-        }
+        scaleDetector.onTouchEvent(event);
+        gestureDetector.onTouchEvent(event);
+        return true;
     }
 
     @Override
     public boolean performClick() {
         return super.performClick();
+    }
+
+    Viewport getViewport() {
+        return viewport;
+    }
+
+    void setViewport(Viewport viewport) {
+        this.viewport = viewport;
+        redraw();
+    }
+
+    float getDensity() {
+        return density;
     }
 
     public void setRunning(boolean running) {
@@ -72,7 +117,7 @@ public class LifeSurfaceView extends SurfaceView implements SurfaceHolder.Callba
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
-        drawThread = new DrawThread(holder, board, listener, running);
+        drawThread = new DrawThread(holder, board, this, listener, running);
         drawThread.start();
     }
 

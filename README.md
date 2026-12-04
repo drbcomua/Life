@@ -7,6 +7,7 @@ An Android implementation of [Conway's Game of Life](https://en.wikipedia.org/wi
 ## Features
 
 - Tap grid cells to toggle them on or off
+- Drag to pan and pinch to zoom the unbounded board, also while running
 - **Step** – advance one generation
 - **Run / Stop** – evolve continuously
 - **Clear** – empty the board
