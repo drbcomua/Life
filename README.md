@@ -21,19 +21,27 @@ Each generation, on an unbounded grid:
 - A dead cell with exactly 3 live neighbours becomes alive.
 - All other live cells die.
 
-## Project status
+## Building
 
-This is the original 2013–2015 code, kept as-is for history. It is a pre-Gradle
-IntelliJ IDEA / ADT project (`target=android-18`, `minSdkVersion 16`) and will
-not open in current Android Studio without migration. Modernization is planned.
+Requires JDK 17+ and the Android SDK (platform 37). Open the folder in Android
+Studio, or from the command line:
+
+```
+gradlew assembleDebug
+```
+
+The APK is written to `app/build/outputs/apk/debug/`.
+
+The original 2013 IntelliJ/ADT version of the code is the first commit in the
+history.
 
 ## Layout
 
 ```
-AndroidManifest.xml
-src/ua/com/b/Life/   Java sources (Activity, SurfaceView, drawing/simulation thread)
-res/                 Layout, icons, strings (en, ru, uk)
-screenCapture/       Screenshot and icon sources (.psd)
+app/src/main/AndroidManifest.xml
+app/src/main/java/ua/com/b/Life/   Java sources (Activity, SurfaceView, drawing/simulation thread)
+app/src/main/res/                  Layout, icons, strings (en, ru, uk)
+screenCapture/                     Screenshot and icon sources (.psd)
 ```
 
 ## License
