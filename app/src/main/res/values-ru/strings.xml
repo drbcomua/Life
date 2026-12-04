@@ -6,4 +6,7 @@
     <string name="button_stop">Стоп</string>
     <string name="button_clear">Очистить</string>
     <string name="text_label">"Точек на доске: "</string>
+    <string name="speed">Скорость</string>
+    <string name="speed_per_second">%1$d/с</string>
+    <string name="speed_max">Макс</string>
 </resources>

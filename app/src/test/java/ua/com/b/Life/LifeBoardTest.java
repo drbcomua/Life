@@ -99,6 +99,30 @@ public class LifeBoardTest {
     }
 
     @Test
+    public void versionChangesOnEveryModification() {
+        LifeBoard b = new LifeBoard();
+        long v0 = b.version();
+        b.toggle(0, 0);
+        long v1 = b.version();
+        LifeBoard.Generation g = b.step();
+        long v2 = b.version();
+        b.clear();
+        long v3 = b.version();
+        assertTrue(v0 < v1 && v1 < v2 && v2 < v3);
+        assertEquals(v2, g.version);
+    }
+
+    @Test
+    public void currentHasNoBirthsOrDeaths() {
+        LifeBoard b = board(new int[][]{{0, 1}, {1, 1}, {2, 1}});
+        LifeBoard.Generation g = b.current();
+        assertEquals(3, g.before.length);
+        assertEquals(0, g.births.length);
+        assertEquals(0, g.deaths.length);
+        assertEquals(b.version(), g.version);
+    }
+
+    @Test
     public void concurrentTogglesAndStepsDoNotThrow() throws Exception {
         LifeBoard b = new LifeBoard();
         AtomicReference<Throwable> failure = new AtomicReference<>();

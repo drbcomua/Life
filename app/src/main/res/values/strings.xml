@@ -9,4 +9,7 @@
     <string name="count_cells" translatable="false">%1$d</string>
     <string name="count_births" translatable="false">" + %1$d"</string>
     <string name="count_deaths" translatable="false">" − %1$d"</string>
+    <string name="speed">Speed</string>
+    <string name="speed_per_second">%1$d/s</string>
+    <string name="speed_max">Max</string>
 </resources>

@@ -3,17 +3,21 @@ package ua.com.b.Life;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.os.SystemClock;
 import android.view.SurfaceHolder;
 
 /**
  * Renders the board onto the surface and advances generations.
  *
- * While running, it steps once per frame. Otherwise it sleeps until a redraw
- * or step is requested, so it uses no CPU while idle. Step requests are
- * counted, so taps on Step are never lost.
+ * While running, it advances one generation every step interval (or every
+ * frame when the interval is 0) and redraws in between only when asked, for
+ * example while panning. While stopped, it sleeps until a redraw or step is
+ * requested, so it uses no CPU when idle. Step requests are counted, so taps
+ * on Step are never lost.
  *
  * Each frame that advances a generation shows the previous generation in
- * yellow, cells that die in blue and cells that are born in red.
+ * yellow, cells that die in blue and cells that are born in red. Redraws keep
+ * showing those markers until the board changes.
  */
 final class DrawThread extends Thread {
 
@@ -39,19 +43,26 @@ final class DrawThread extends Thread {
     private final Paint deathPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint birthPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    /** Last frame drawn; reused for redraws while the board is unchanged. This thread only. */
+    private LifeBoard.Generation lastFrame;
+
     // Guarded by "this".
     private boolean running;
+    private long stepIntervalMs;
+    private long nextStepAt;
     private boolean redrawRequested = true;
     private int pendingSteps;
     private boolean quit;
 
-    DrawThread(SurfaceHolder holder, LifeBoard board, LifeSurfaceView view, Listener listener, boolean running) {
+    DrawThread(SurfaceHolder holder, LifeBoard board, LifeSurfaceView view, Listener listener,
+               boolean running, long stepIntervalMs) {
         super("LifeDrawThread");
         this.holder = holder;
         this.board = board;
         this.view = view;
         this.listener = listener;
         this.running = running;
+        this.stepIntervalMs = stepIntervalMs;
         float density = view.getDensity();
         minGridCell = MIN_GRID_CELL_DP * density;
         minCircleCell = MIN_CIRCLE_CELL_DP * density;
@@ -63,7 +74,15 @@ final class DrawThread extends Thread {
 
     synchronized void setRunning(boolean running) {
         this.running = running;
+        nextStepAt = SystemClock.uptimeMillis();
         redrawRequested = true;
+        notifyAll();
+    }
+
+    /** Time between generations while running; 0 means one per frame. */
+    synchronized void setStepInterval(long ms) {
+        stepIntervalMs = ms;
+        nextStepAt = Math.min(nextStepAt, SystemClock.uptimeMillis() + ms);
         notifyAll();
     }
 
@@ -87,13 +106,21 @@ final class DrawThread extends Thread {
         try {
             while (true) {
                 boolean advance;
-                boolean isRunning;
+                boolean manualStep;
                 synchronized (this) {
-                    while (!quit && !running && !redrawRequested && pendingSteps == 0) wait();
-                    if (quit) return;
-                    isRunning = running;
-                    advance = running || pendingSteps > 0;
-                    if (!running && pendingSteps > 0) pendingSteps--;
+                    while (true) {
+                        if (quit) return;
+                        long now = SystemClock.uptimeMillis();
+                        boolean stepDue = running && now >= nextStepAt;
+                        manualStep = !running && pendingSteps > 0;
+                        if (stepDue || manualStep || redrawRequested) {
+                            advance = stepDue || manualStep;
+                            if (stepDue) nextStepAt = now + stepIntervalMs;
+                            if (manualStep) pendingSteps--;
+                            break;
+                        }
+                        if (running) wait(nextStepAt - now); else wait();
+                    }
                     redrawRequested = false;
                 }
 
@@ -101,23 +128,18 @@ final class DrawThread extends Thread {
                 if (canvas == null) {
                     // Surface is not ready or is going away; retry shortly.
                     synchronized (this) {
-                        if (advance && !isRunning) pendingSteps++;
+                        if (manualStep) pendingSteps++;
+                        else if (advance) nextStepAt = SystemClock.uptimeMillis();
                         redrawRequested = true;
                         wait(16);
                     }
                     continue;
                 }
                 try {
-                    Viewport viewport = view.getViewport();
-                    if (advance) {
-                        LifeBoard.Generation g = board.step();
-                        drawFrame(canvas, viewport, g.before, g.deaths, g.births);
-                        listener.onFrame(g.before.length, g.births.length, g.deaths.length);
-                    } else {
-                        long[] cells = board.snapshot();
-                        drawFrame(canvas, viewport, cells, null, null);
-                        listener.onFrame(cells.length, 0, 0);
-                    }
+                    LifeBoard.Generation frame = advance ? board.step() : currentFrame();
+                    lastFrame = frame;
+                    drawFrame(canvas, view.getViewport(), frame.before, frame.deaths, frame.births);
+                    listener.onFrame(frame.before.length, frame.births.length, frame.deaths.length);
                 } finally {
                     holder.unlockCanvasAndPost(canvas);
                 }
@@ -125,6 +147,13 @@ final class DrawThread extends Thread {
         } catch (InterruptedException e) {
             // Asked to stop.
         }
+    }
+
+    /** The last frame if the board has not changed since, else the current cells. */
+    private LifeBoard.Generation currentFrame() {
+        LifeBoard.Generation last = lastFrame;
+        if (last != null && last.version == board.version()) return last;
+        return board.current();
     }
 
     private void drawFrame(Canvas canvas, Viewport v, long[] live, long[] deaths, long[] births) {
@@ -145,8 +174,8 @@ final class DrawThread extends Thread {
         int minY = v.cellY(0), maxY = v.cellY(height);
         boolean circles = size >= minCircleCell;
         drawCells(canvas, v, live, livePaint, circles, minX, maxX, minY, maxY);
-        if (deaths != null) drawCells(canvas, v, deaths, deathPaint, circles, minX, maxX, minY, maxY);
-        if (births != null) drawCells(canvas, v, births, birthPaint, circles, minX, maxX, minY, maxY);
+        drawCells(canvas, v, deaths, deathPaint, circles, minX, maxX, minY, maxY);
+        drawCells(canvas, v, births, birthPaint, circles, minX, maxX, minY, maxY);
     }
 
     private static void drawCells(Canvas canvas, Viewport v, long[] cells, Paint paint, boolean circles,

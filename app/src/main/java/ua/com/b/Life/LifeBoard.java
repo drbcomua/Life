@@ -16,20 +16,29 @@ import java.util.Set;
  */
 final class LifeBoard {
 
-    /** One generation transition: the cells before the step and what changed. */
+    /**
+     * One generation transition: the cells before the step and what changed.
+     * {@code version} is the board version right after it was taken.
+     */
     static final class Generation {
         final long[] before;
         final long[] births;
         final long[] deaths;
+        final long version;
 
-        Generation(long[] before, long[] births, long[] deaths) {
+        Generation(long[] before, long[] births, long[] deaths, long version) {
             this.before = before;
             this.births = births;
             this.deaths = deaths;
+            this.version = version;
         }
     }
 
+    private static final long[] NONE = new long[0];
+
     private final Set<Long> cells = new HashSet<>();
+    /** Incremented on every change, so readers can tell whether the board changed. */
+    private long version;
 
     static long key(int x, int y) {
         return ((long) x << 32) | (y & 0xffffffffL);
@@ -46,10 +55,12 @@ final class LifeBoard {
     synchronized void toggle(int x, int y) {
         Long k = key(x, y);
         if (!cells.remove(k)) cells.add(k);
+        version++;
     }
 
     synchronized void clear() {
         cells.clear();
+        version++;
     }
 
     synchronized boolean isAlive(int x, int y) {
@@ -60,8 +71,17 @@ final class LifeBoard {
         return cells.size();
     }
 
+    synchronized long version() {
+        return version;
+    }
+
     synchronized long[] snapshot() {
         return toArray(cells);
+    }
+
+    /** The current cells as a generation with no births or deaths. */
+    synchronized Generation current() {
+        return new Generation(toArray(cells), NONE, NONE, version);
     }
 
     /** Advances the board by one generation and returns what changed. */
@@ -94,7 +114,8 @@ final class LifeBoard {
 
         cells.removeAll(deaths);
         cells.addAll(births);
-        return new Generation(before, toArray(births), toArray(deaths));
+        version++;
+        return new Generation(before, toArray(births), toArray(deaths), version);
     }
 
     private static long[] toArray(Collection<Long> source) {

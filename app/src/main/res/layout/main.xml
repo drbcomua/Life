@@ -18,7 +18,7 @@
             android:layout_height="wrap_content"
             android:textAppearance="?android:attr/textAppearanceSmall"
             android:id="@+id/textLabel"
-            android:layout_gravity="center_horizontal"
+            android:layout_gravity="center_vertical"
             android:singleLine="false"
             android:text="@string/text_label" />
 
@@ -27,7 +27,7 @@
             android:layout_height="wrap_content"
             android:textAppearance="?android:attr/textAppearanceSmall"
             android:id="@+id/textCounter"
-            android:layout_gravity="center_horizontal"
+            android:layout_gravity="center_vertical"
             android:singleLine="false"
             android:textColor="#ffffff00" />
 
@@ -36,7 +36,7 @@
             android:layout_height="wrap_content"
             android:textAppearance="?android:attr/textAppearanceSmall"
             android:id="@+id/textRedCounter"
-            android:layout_gravity="center_horizontal"
+            android:layout_gravity="center_vertical"
             android:singleLine="false"
             android:textColor="#ffff0000" />
 
@@ -45,10 +45,28 @@
             android:layout_height="wrap_content"
             android:textAppearance="?android:attr/textAppearanceSmall"
             android:id="@+id/textBlueCounter"
-            android:layout_gravity="center_horizontal"
+            android:layout_gravity="center_vertical"
             android:singleLine="false"
             android:textColor="#ff0000ff"
             android:background="@android:color/holo_blue_light" />
+
+        <SeekBar
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_gravity="center_vertical"
+            android:id="@+id/speedBar"
+            android:contentDescription="@string/speed" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:id="@+id/textSpeed"
+            android:layout_gravity="center_vertical"
+            android:minEms="3"
+            android:paddingStart="4dp"
+            android:paddingEnd="8dp" />
     </LinearLayout>
 
     <LinearLayout

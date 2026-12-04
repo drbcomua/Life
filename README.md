@@ -9,7 +9,8 @@ An Android implementation of [Conway's Game of Life](https://en.wikipedia.org/wi
 - Tap grid cells to toggle them on or off
 - Drag to pan and pinch to zoom the unbounded board, also while running
 - **Step** – advance one generation
-- **Run / Stop** – evolve continuously
+- **Run / Stop** – evolve continuously, at 1–30 generations per second or as
+  fast as the display refreshes (speed slider; the setting is remembered)
 - **Clear** – empty the board
 - Live counters for cells on the board, births (red) and deaths (blue)
 - Localized in English, Russian and Ukrainian

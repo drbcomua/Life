@@ -29,6 +29,7 @@ public class LifeSurfaceView extends SurfaceView implements SurfaceHolder.Callba
     private volatile Viewport viewport;
     private DrawThread drawThread; // UI thread only
     private boolean running;       // UI thread only
+    private long stepIntervalMs;   // UI thread only
 
     public LifeSurfaceView(Context context, LifeBoard board, DrawThread.Listener listener) {
         super(context);
@@ -59,6 +60,9 @@ public class LifeSurfaceView extends SurfaceView implements SurfaceHolder.Callba
                 return true;
             }
         });
+        // No double-tap gestures: otherwise the second of two quick taps is
+        // reported as a double tap instead of a tap and the cell is not toggled.
+        gestureDetector.setOnDoubleTapListener(null);
         scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public boolean onScale(ScaleGestureDetector detector) {
@@ -107,6 +111,12 @@ public class LifeSurfaceView extends SurfaceView implements SurfaceHolder.Callba
         if (drawThread != null) drawThread.setRunning(running);
     }
 
+    /** Time between generations while running; 0 means one per frame. */
+    public void setStepInterval(long ms) {
+        stepIntervalMs = ms;
+        if (drawThread != null) drawThread.setStepInterval(ms);
+    }
+
     public void step() {
         if (drawThread != null) drawThread.requestStep();
     }
@@ -117,7 +127,7 @@ public class LifeSurfaceView extends SurfaceView implements SurfaceHolder.Callba
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
-        drawThread = new DrawThread(holder, board, this, listener, running);
+        drawThread = new DrawThread(holder, board, this, listener, running, stepIntervalMs);
         drawThread.start();
     }
 
