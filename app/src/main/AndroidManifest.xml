@@ -3,7 +3,6 @@
     <application android:icon="@drawable/lifeicon" android:label="@string/app_name">
         <activity android:name=".LifeActivity"
                   android:exported="true"
-                  android:label="@string/app_name"
                   android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

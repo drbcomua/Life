@@ -1,215 +1,138 @@
 package ua.com.b.Life;
 
-import android.content.res.Resources;
-import android.graphics.*;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.view.SurfaceHolder;
-import android.widget.Button;
-import android.widget.TextView;
-import android.widget.ToggleButton;
-
-import java.util.Vector;
 
 /**
- * Created with IntelliJ IDEA.
- * User: Dmitry
- * Date: 08.08.13
- * Time: 1:46
- * To change this template use File | Settings | File Templates.
+ * Renders the board onto the surface and advances generations.
+ *
+ * While running, it steps once per frame. Otherwise it sleeps until a redraw
+ * or step is requested, so it uses no CPU while idle. Step requests are
+ * counted, so taps on Step are never lost.
+ *
+ * Each frame that advances a generation shows the previous generation in
+ * yellow, cells that die in blue and cells that are born in red.
  */
-public class DrawThread extends Thread{
-    private boolean runFlag = false;
-    private boolean stepFlag = false;
-    private SurfaceHolder surfaceHolder;
-    //private long prevTime;
-    private int redDot;
-    private int blueDot;
-    private int yellowDot;
-    LifeSurfaceView top;
+final class DrawThread extends Thread {
 
-    public DrawThread(SurfaceHolder surfaceHolder, Resources resources, LifeSurfaceView lsv){
-        this.surfaceHolder = surfaceHolder;
-
-        top = lsv;
-
-        // сохраняем текущее время
-        //prevTime = System.currentTimeMillis();
+    interface Listener {
+        /** Called on this thread after each frame. */
+        void onFrame(int cells, int births, int deaths);
     }
 
-    public void setRunning(boolean run) {
-        runFlag = run;
+    private final SurfaceHolder holder;
+    private final LifeBoard board;
+    private final Listener listener;
+
+    private final Paint gridPaint = new Paint();
+    private final Paint livePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint deathPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint birthPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    // Guarded by "this".
+    private boolean running;
+    private boolean redrawRequested = true;
+    private int pendingSteps;
+    private boolean quit;
+
+    DrawThread(SurfaceHolder holder, LifeBoard board, Listener listener, boolean running) {
+        super("LifeDrawThread");
+        this.holder = holder;
+        this.board = board;
+        this.listener = listener;
+        this.running = running;
+        gridPaint.setColor(Color.GRAY);
+        livePaint.setColor(Color.YELLOW);
+        deathPaint.setColor(Color.BLUE);
+        birthPaint.setColor(Color.RED);
     }
 
-    public void setStepping(boolean step) {
-        stepFlag = step;
+    synchronized void setRunning(boolean running) {
+        this.running = running;
+        redrawRequested = true;
+        notifyAll();
     }
 
-    int rnd256() {
-        double d = Math.random()*256;
-        return (int)d;
+    synchronized void requestStep() {
+        pendingSteps++;
+        notifyAll();
+    }
+
+    synchronized void requestRedraw() {
+        redrawRequested = true;
+        notifyAll();
+    }
+
+    synchronized void quit() {
+        quit = true;
+        notifyAll();
     }
 
     @Override
     public void run() {
-        Canvas canvas;
-        final LifeActivity lifeActivity = (LifeActivity)top.parent;
-        Button stepButton = (Button)lifeActivity.findViewById(R.id.stepButton);
-        ToggleButton runButton = (ToggleButton)lifeActivity.findViewById(R.id.runButton);
+        try {
+            while (true) {
+                boolean advance;
+                boolean isRunning;
+                synchronized (this) {
+                    while (!quit && !running && !redrawRequested && pendingSteps == 0) wait();
+                    if (quit) return;
+                    isRunning = running;
+                    advance = running || pendingSteps > 0;
+                    if (!running && pendingSteps > 0) pendingSteps--;
+                    redrawRequested = false;
+                }
 
-        while (runFlag) {
-            // получаем текущее время и вычисляем разницу с предыдущим
-            // сохраненным моментом времени
-//            long now = System.currentTimeMillis();
-//            long elapsedTime = now - prevTime;
-
-            yellowDot = blueDot = redDot = 0;
-
-//            if (elapsedTime > 300){
-                // если прошло больше 30 миллисекунд - сохраним текущее время
-//                prevTime = now;
-//            }
-            canvas = null;
-            try {
-                if(top.somethingGoesOn) top.gridSize=16;
-                else top.gridSize=32;
-                // получаем объект Canvas и выполняем отрисовку
-                canvas = surfaceHolder.lockCanvas(null);
-                synchronized (surfaceHolder) {
-                //    canvas.drawColor(Color.BLACK);
-                //    canvas.drawBitmap(picture, matrix, null);
-                    //    int m = Math.min(width, height);
-                    //    Canvas canvas = new Canvas();
-                    //LifeSurfaceView top = (LifeSurfaceView) findViewById(callerID);
-                    Paint paint = new Paint();
-                        //paint.setColor(Color.rgb(rnd256(),rnd256(),rnd256()));
-                    paint.setColor(Color.BLACK);
-                    try {
-                        canvas.drawRect(0, 0, top.myWidth, top.myHeight, paint);
-                    } catch (NullPointerException e) {
-                        System.out.println(e.getStackTrace());
+                Canvas canvas = holder.lockCanvas();
+                if (canvas == null) {
+                    // Surface is not ready or is going away; retry shortly.
+                    synchronized (this) {
+                        if (advance && !isRunning) pendingSteps++;
+                        redrawRequested = true;
+                        wait(16);
                     }
-                    paint.setColor(Color.GRAY);
-                    //
-                    for(int i=0; i<top.myHeight; i+=top.gridSize) {
-                        try {
-                            canvas.drawLine(0, i, top.myWidth, i, paint);
-                        } catch (NullPointerException e) {
-                            System.out.println(e.getStackTrace());
-                        }
+                    continue;
+                }
+                try {
+                    int cellSize = LifeSurfaceView.cellSize(isRunning);
+                    if (advance) {
+                        LifeBoard.Generation g = board.step();
+                        drawFrame(canvas, cellSize, g.before, g.deaths, g.births);
+                        listener.onFrame(g.before.length, g.births.length, g.deaths.length);
+                    } else {
+                        long[] cells = board.snapshot();
+                        drawFrame(canvas, cellSize, cells, null, null);
+                        listener.onFrame(cells.length, 0, 0);
                     }
-                    for(int i=0; i<top.myWidth; i+=top.gridSize) {
-                        try {
-                            canvas.drawLine(i, 0, i, top.myHeight, paint);
-                        } catch (NullPointerException e) {
-                            System.out.println(e.getStackTrace());
-                        }
-                    }
-                    paint.setColor(Color.YELLOW);
-                    final int halfGrid = top.gridSize/2;
-                    Vector<Dot> myDots = new Vector<Dot>(lifeActivity.dots); // attempt to overcome java.util.ConcurrentModificationException
-                    for(Dot elem: myDots) {
-                        ++yellowDot;
-                        try {
-                            canvas.drawCircle(elem.x*top.gridSize+halfGrid, elem.y*top.gridSize+halfGrid, halfGrid-1, paint);
-                        } catch (NullPointerException e) {
-                            System.out.println(e.getStackTrace());
-                        }
-                    }
-
-                    //if (stepButton.isChecked() || runButton.isChecked()) {
-                    if (top.somethingGoesOn || stepFlag) {
-                        lifeActivity.updateDotsArea();
-                        for (int i = lifeActivity.minDotsX-1; i <= lifeActivity.maxDotsX+1; ++i)
-                            for (int j = lifeActivity.minDotsY-1; j <= lifeActivity.maxDotsY+1; ++j) {
-                                switch (countNeighbours(i, j)) {
-                                    case 2:
-                                        break;
-                                    case 3:
-                                        if (!dotAt(i, j)) lifeActivity.newDots.add(new Dot(i, j));
-                                        break;
-                                    default:
-                                        if (dotAt(i, j)) lifeActivity.delDots.add(new Dot(i, j));
-                                        break;
-                                }
-                            }
-                        //stepFlag = false;
-                    }
-                    paint.setColor(Color.BLUE);
-                    for(Dot elem: lifeActivity.delDots) {
-                        try {
-                            canvas.drawCircle(elem.x*top.gridSize+halfGrid,elem.y*top.gridSize+halfGrid,halfGrid-1,paint);
-                            ++blueDot;
-                        } catch (NullPointerException e) {
-                            System.out.println(e.getStackTrace());
-                        }
-                        deleteAt(elem.x, elem.y);
-                        //top.delDots.remove(elem);
-                    }
-                    lifeActivity.delDots.removeAllElements();
-                    paint.setColor(Color.RED);
-                    for(Dot elem: lifeActivity.newDots) {
-                        try {
-                            canvas.drawCircle(elem.x*top.gridSize+halfGrid,elem.y*top.gridSize+halfGrid,halfGrid-1,paint);
-                            ++redDot;
-                        } catch (NullPointerException e) {
-                            System.out.println(e.getStackTrace());
-                        }
-                        lifeActivity.dots.add(new Dot(elem.x, elem.y));
-                        //top.newDots.remove(elem);
-                    }
-                    lifeActivity.newDots.removeAllElements();
-                    lifeActivity.runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            TextView textCounter = (TextView)lifeActivity.findViewById(R.id.textCounter);
-                            textCounter.setText(String.valueOf(yellowDot));
-
-                            TextView textBlueCounter = (TextView)lifeActivity.findViewById(R.id.textBlueCounter);
-                            textBlueCounter.setText(" - " + String.valueOf(blueDot));
-
-                            TextView textRedCounter = (TextView)lifeActivity.findViewById(R.id.textRedCounter);
-                            textRedCounter.setText(" + " + String.valueOf(redDot));
-                        }
-                    });
-
+                } finally {
+                    holder.unlockCanvasAndPost(canvas);
                 }
             }
-            finally {
-                if (canvas != null) {
-                    // отрисовка выполнена. выводим результат на экран
-                    surfaceHolder.unlockCanvasAndPost(canvas);
-                }
-            }
-            try {
-                if(!top.somethingGoesOn) sleep(10);
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-            }
-            // continue drawing only if button is checked
-            //runFlag = runButton.isChecked();
-            //runFlag = top.somethingGoesOn;
-            //runFlag = false;
-            stepFlag = false;
+        } catch (InterruptedException e) {
+            // Asked to stop.
         }
     }
 
-    public int countNeighbours(int x, int y) {
-        int count = 0;
-        for (Dot el: top.parent.dots)
-            if(Math.abs(el.x-x)<=1 && Math.abs(el.y-y)<=1 && !(el.x==x && el.y==y)) count++;
-        return count;
+    private void drawFrame(Canvas canvas, int cellSize, long[] live, long[] deaths, long[] births) {
+        int width = canvas.getWidth();
+        int height = canvas.getHeight();
+        canvas.drawColor(Color.BLACK);
+        for (int y = 0; y < height; y += cellSize) canvas.drawLine(0, y, width, y, gridPaint);
+        for (int x = 0; x < width; x += cellSize) canvas.drawLine(x, 0, x, height, gridPaint);
+
+        drawCells(canvas, cellSize, live, livePaint);
+        if (deaths != null) drawCells(canvas, cellSize, deaths, deathPaint);
+        if (births != null) drawCells(canvas, cellSize, births, birthPaint);
     }
 
-    public boolean dotAt(int x, int y) {
-        for (Dot el: top.parent.dots)
-            if(el.x==x && el.y==y) return true;
-        return false;
-    }
-
-    public void deleteAt(int x, int y) {
-        for (Dot el: top.parent.dots)
-            if(el.x==x && el.y==y) {
-                top.parent.dots.remove(el);
-                break;
-            }
+    private static void drawCells(Canvas canvas, int cellSize, long[] cells, Paint paint) {
+        float half = cellSize / 2f;
+        float radius = half - 1;
+        for (long cell : cells) {
+            canvas.drawCircle(LifeBoard.keyX(cell) * cellSize + half,
+                    LifeBoard.keyY(cell) * cellSize + half, radius, paint);
+        }
     }
 }

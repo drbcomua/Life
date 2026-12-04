@@ -1,112 +1,100 @@
 package ua.com.b.Life;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
-import android.widget.Button;
-import android.widget.ToggleButton;
-
-import static java.lang.Math.max;
 
 /**
- * Created with IntelliJ IDEA.
- * User: Dmitry
- * Date: 08.08.13
- * Time: 1:42
- * To change this template use File | Settings | File Templates.
+ * Shows the board and lets the user toggle cells by tapping while the
+ * simulation is stopped. Owns the {@link DrawThread} for the lifetime of
+ * the surface.
  */
+@SuppressLint("ViewConstructor")
 public class LifeSurfaceView extends SurfaceView implements SurfaceHolder.Callback {
-    private DrawThread drawThread;
-    int myHeight, myWidth;
-    int myID = 0;
-    int gridSize=32;
-    public boolean somethingGoesOn = false;
-    // int myX=12, myY=12;  // yellow circle coords
-    LifeActivity parent;
-    //boolean edit = true;
-    public LifeSurfaceView(Context context) {
+
+    private static final int CELL_SIZE = 32;
+    /** The board zooms out while running to show more of it. */
+    private static final int CELL_SIZE_RUNNING = 16;
+
+    private final LifeBoard board;
+    private final DrawThread.Listener listener;
+    private DrawThread drawThread; // UI thread only
+    private boolean running;       // UI thread only
+
+    public LifeSurfaceView(Context context, LifeBoard board, DrawThread.Listener listener) {
         super(context);
+        this.board = board;
+        this.listener = listener;
         getHolder().addCallback(this);
-        setId(myID);
-        parent = (LifeActivity)context;
+    }
+
+    static int cellSize(boolean running) {
+        return running ? CELL_SIZE_RUNNING : CELL_SIZE;
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        switch (event.getAction()) {
-            case MotionEvent.ACTION_MOVE:
-                break;
+        switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                Button sb = (Button)parent.findViewById(R.id.stepButton);
-                ToggleButton rb = (ToggleButton)parent.findViewById(R.id.runButton);
-                if(!somethingGoesOn){
-                    int myX = (int)(event.getX()/gridSize);
-                    int myY = (int)(event.getY()/gridSize);
-                    changeDotState(myX, myY);
-                    run();
+                if (!running) {
+                    int size = cellSize(false);
+                    board.toggle((int) Math.floor(event.getX() / size), (int) Math.floor(event.getY() / size));
+                    redraw();
                 }
-                //run(); // touch screen when Step is ON acts like click on step button without
-                break;
+                return true;
+            case MotionEvent.ACTION_UP:
+                performClick();
+                return true;
+            default:
+                return true;
         }
-        return super.onGenericMotionEvent(event);    //To change body of overridden methods use File | Settings | File Templates.
-    }
-
-    public void run() {
-        //drawThread.setRunning(true);
-        //drawThread.run();
-    }
-
-    public void step() {
-        drawThread.setStepping(true);
-        //drawThread.run();
     }
 
     @Override
-    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        super.onLayout(changed, left, top, right, bottom);    //To change body of overridden methods use File | Settings | File Templates.
-        myHeight = getMeasuredHeight();
-        myWidth = getMeasuredWidth();
-        //myWidth = myHeight = max(getMeasuredHeight(), getMeasuredWidth());
+    public boolean performClick() {
+        return super.performClick();
+    }
+
+    public void setRunning(boolean running) {
+        this.running = running;
+        if (drawThread != null) drawThread.setRunning(running);
+    }
+
+    public void step() {
+        if (drawThread != null) drawThread.requestStep();
+    }
+
+    public void redraw() {
+        if (drawThread != null) drawThread.requestRedraw();
     }
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
-        //To change body of implemented methods use File | Settings | File Templates.
-        drawThread = new DrawThread(getHolder(), getResources(), this);
-        drawThread.setRunning(true);
+        drawThread = new DrawThread(holder, board, listener, running);
         drawThread.start();
     }
 
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-        //To change body of implemented methods use File | Settings | File Templates.
+        redraw();
     }
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
-        //To change body of implemented methods use File | Settings | File Templates.
-        boolean retry = true;
-        // завершаем работу потока
-        drawThread.setRunning(false);
-        while (retry) {
+        DrawThread thread = drawThread;
+        drawThread = null;
+        thread.quit();
+        boolean interrupted = false;
+        while (true) {
             try {
-                drawThread.join();
-                retry = false;
+                thread.join();
+                break;
             } catch (InterruptedException e) {
-                // если не получилось, то будем пытаться еще и еще
+                interrupted = true;
             }
         }
-    }
-
-    public void changeDotState(int x, int y) {
-        for (Dot element: parent.dots) {
-            if(element.x == x && element.y == y) {
-                parent.dots.remove(element);
-                //delDots.add(new Dot(x,y));
-                return;
-            }
-        }
-        parent.dots.add(new Dot(x, y));
+        if (interrupted) Thread.currentThread().interrupt();
     }
 }

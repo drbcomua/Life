@@ -3,88 +3,72 @@ package ua.com.b.Life;
 import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
-import android.view.Window;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.ToggleButton;
 
-import java.util.Vector;
+public class LifeActivity extends Activity implements DrawThread.Listener {
 
-/**
- * Created with IntelliJ IDEA.
- * User: Dmitry
- * Date: 07.08.13
- * Time: 19:16
- * To change this template use File | Settings | File Templates.
- */
-public class LifeActivity extends Activity {
-    static Vector<Dot> dots;
-    static Vector<Dot> delDots; // deleted dots
-    static Vector<Dot> newDots; // new dots
-    LifeSurfaceView lsv;
-    public int minDotsX, minDotsY, maxDotsX, maxDotsY;
+    /** Static so the board survives screen rotation. */
+    private static final LifeBoard board = new LifeBoard();
 
-    public void updateDotsArea() {
-        boolean first=true;
-        for(Dot elem: dots) {
-            if (first) {
-                minDotsX = maxDotsX = elem.x;
-                minDotsY = maxDotsY = elem.y;
-                first = false;
-            } else {
-                if (elem.x < minDotsX) minDotsX = elem.x;
-                else if (elem.x > maxDotsX) maxDotsX = elem.x;
-                if (elem.y < minDotsY) minDotsY = elem.y;
-                else if (elem.y > maxDotsY) maxDotsY = elem.y;
-            }
-        }
-    }
+    private LifeSurfaceView lifeView;
+    private ToggleButton runButton;
+    private View stepButton;
+    private View clearButton;
+    private TextView textCounter;
+    private TextView textRedCounter;
+    private TextView textBlueCounter;
 
+    @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (dots == null) {
-            dots = new Vector<Dot>();
-            delDots = new Vector<Dot>();
-            newDots = new Vector<Dot>();
-        }
-        requestWindowFeature(Window.FEATURE_NO_TITLE);
         setContentView(R.layout.main);
-        LinearLayout top = (LinearLayout)findViewById(R.id.top);
-        lsv = new LifeSurfaceView(this);
-        top.addView(lsv);
-        //final boolean customTitle= requestWindowFeature(Window.FEATURE_CUSTOM_TITLE);
-        //setContentView(new LifeSurfaceView(this));
-        //TextView textView = new TextView(this);
-        //textView.setText("Game of Life");
+
+        runButton = findViewById(R.id.runButton);
+        stepButton = findViewById(R.id.stepButton);
+        clearButton = findViewById(R.id.clearButton);
+        textCounter = findViewById(R.id.textCounter);
+        textRedCounter = findViewById(R.id.textRedCounter);
+        textBlueCounter = findViewById(R.id.textBlueCounter);
+
+        lifeView = new LifeSurfaceView(this, board, this);
+        LinearLayout top = findViewById(R.id.top);
+        top.addView(lifeView);
     }
 
-    public void onStepClick(View sb) {
-        //boolean state = ((ToggleButton)tb).isChecked();
-        //lsv.somethingGoesOn = ((ToggleButton)sb).isChecked();
-        //findViewById(R.id.runButton).setEnabled(!lsv.somethingGoesOn);
-        lsv.step();
+    @Override
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        // The toggle restores its checked state itself; keep everything else in sync.
+        applyRunning(runButton.isChecked());
     }
 
-    public void onRunClick(View rb) {
-        //boolean state = ((ToggleButton)tb).isChecked();
-        lsv.somethingGoesOn = ((ToggleButton)rb).isChecked();
-        findViewById(R.id.stepButton).setEnabled(!lsv.somethingGoesOn);
-        findViewById(R.id.clearButton).setEnabled(!lsv.somethingGoesOn);
-        lsv.run();
+    public void onStepClick(View v) {
+        lifeView.step();
     }
 
-    public void onClearClick(View cb) {
-        dots.removeAllElements();
+    public void onRunClick(View v) {
+        applyRunning(runButton.isChecked());
     }
 
-    //    int m = Math.min(width, height);
-    //    Canvas canvas = new Canvas();
-    //    Paint paint = new Paint();
-    //    paint.setColor(Color.GRAY);
-    //
-    //    for(int i=0; i<m; ++i)
-    //        canvas.drawPoint(i, i, paint);
-    //
-    //    TextureView textureView = (TextureView) findViewById(R.id.textureView);
-    //    textureView.unlockCanvasAndPost(canvas);
+    public void onClearClick(View v) {
+        board.clear();
+        lifeView.redraw();
+    }
 
+    private void applyRunning(boolean running) {
+        lifeView.setRunning(running);
+        stepButton.setEnabled(!running);
+        clearButton.setEnabled(!running);
+    }
+
+    @Override
+    public void onFrame(int cells, int births, int deaths) {
+        runOnUiThread(() -> {
+            textCounter.setText(String.valueOf(cells));
+            textRedCounter.setText(" + " + births);
+            textBlueCounter.setText(" - " + deaths);
+        });
+    }
 }
