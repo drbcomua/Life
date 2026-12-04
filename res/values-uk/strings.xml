@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Життя</string>
+    <string name="button_step">Крок</string>
+    <string name="button_run">Пуск</string>
+    <string name="button_stop">Стоп</string>
+    <string name="button_clear">Очистити</string>
+    <string name="text_label">Точок на дошці: </string>
+</resources>

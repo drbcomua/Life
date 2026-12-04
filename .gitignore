@@ -1,0 +1,33 @@
+# Machine-specific SDK/NDK paths
+local.properties
+
+# Generated sources (R.java, BuildConfig.java, ...)
+gen/
+
+# Build output
+bin/
+out/
+build/
+.gradle/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Signing keys - never commit
+*.jks
+*.keystore
+
+# IntelliJ IDEA / Android Studio
+*.iml
+.idea/
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

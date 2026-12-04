@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LinearLayout
+        android:orientation="vertical"
+        android:layout_width="fill_parent"
+        android:layout_height="fill_parent" xmlns:android="http://schemas.android.com/apk/res/android"
+        android:id="@+id/root">
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="fill_parent"
+        android:layout_height="wrap_content"
+        android:id="@+id/status">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:id="@+id/textLabel"
+            android:layout_gravity="center_horizontal"
+            android:singleLine="false"
+            android:text="@string/text_label" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:id="@+id/textCounter"
+            android:layout_gravity="center_horizontal"
+            android:singleLine="false"
+            android:textColor="#ffffff00" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:id="@+id/textRedCounter"
+            android:layout_gravity="center_horizontal"
+            android:singleLine="false"
+            android:textColor="#ffff0000" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:id="@+id/textBlueCounter"
+            android:layout_gravity="center_horizontal"
+            android:singleLine="false"
+            android:textColor="#ff0000ff"
+            android:background="@android:color/holo_blue_light" />
+    </LinearLayout>
+
+    <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="fill_parent"
+            android:layout_height="fill_parent" android:focusableInTouchMode="false" android:id="@+id/top">
+
+    </LinearLayout>
+    <LinearLayout
+            android:orientation="horizontal"
+            android:layout_width="fill_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="-48dp" android:id="@+id/bottom"
+        android:layout_gravity="center_horizontal"
+        android:gravity="fill">
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:id="@+id/stepButton"
+            android:onClick="onStepClick"
+            android:text="@string/button_step"
+            android:layout_weight="1" />
+
+        <ToggleButton
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:id="@+id/runButton" android:checked="false"
+            android:onClick="onRunClick"
+            android:textOff="@string/button_run"
+            android:textOn="@string/button_stop"
+            android:layout_weight="1" />
+
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="@string/button_clear"
+            android:id="@+id/clearButton"
+            android:layout_weight="1"
+            android:onClick="onClearClick" />
+    </LinearLayout>
+
+</LinearLayout>
